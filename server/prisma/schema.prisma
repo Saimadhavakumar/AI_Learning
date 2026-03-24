@@ -1,0 +1,348 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum TrackStatus {
+  ACTIVE
+  PROJECT_PENDING
+  COMPLETED
+  DROPPED
+}
+
+enum TaskStatus {
+  LOCKED
+  UNLOCKED
+  COMPLETED
+  NEEDS_REVIEW
+}
+
+enum DifficultyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum QuizStatus {
+  GENERATED
+  PASSED
+  FAILED
+}
+
+enum ProjectStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model College {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  users     User[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id                 String              @id @default(uuid())
+  email              String              @unique
+  name               String
+  password           String
+  role               Role                @default(STUDENT)
+
+  collegeId          String?
+  college            College?            @relation(fields: [collegeId], references: [id])
+
+  userTracks         UserTrack[]
+  dailyTasks         UserDailyTask[]
+  quizAttempts       QuizAttempt[]
+  quizSubmissions    QuizSubmission[]
+  projectSubmissions ProjectSubmission[]
+  codingSubmissions  CodingSubmission[]
+  
+  progresses         UserProgress[]
+
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+}
+
+model Track {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  
+  userTracks  UserTrack[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UserTrack {
+  id             String      @id @default(uuid())
+  userId         String
+  trackId        String
+
+  roadmap_json   Json
+  roadmapVersion Int         @default(1)
+
+  status         TrackStatus @default(ACTIVE)
+
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track          Track       @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  dailyTasks     UserDailyTask[]
+  quizzes        QuizAttempt[]
+  projects       ProjectSubmission[]
+  
+  roadmap        Roadmap?
+  progress       UserProgress?
+
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([userId, trackId])
+}
+
+// ================= NEW AI SYSTEM ENTITIES =================
+
+model Roadmap {
+  id           String      @id @default(uuid())
+  userTrackId  String      @unique
+  userTrack    UserTrack   @relation(fields: [userTrackId], references: [id], onDelete: Cascade)
+  modules      Module[]
+  
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Module {
+  id          String     @id @default(uuid())
+  roadmapId   String
+  title       String
+  description String?
+  orderIndex  Int
+  roadmap     Roadmap    @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  topics      Topic[]
+  
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Topic {
+  id               String          @id @default(uuid())
+  moduleId         String
+  title            String
+  explanationStr   String?
+  aiGeneratedHint  String?
+  orderIndex       Int
+  module           Module          @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  
+  explanation      Explanation?
+  
+  dailyTasks       UserDailyTask[]
+  quizzes          Quiz[]
+  codingProblems   CodingProblem[]
+  project          Project?
+  
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model Explanation {
+  id          String   @id @default(uuid())
+  topicId     String   @unique
+  topic       Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  content     String
+  exampleCode String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ---------------- EXISTING OR MODIFIED FOR DAILY TASKS ----------------
+
+model UserDailyTask {
+  id          String     @id @default(uuid())
+
+  userId      String
+  userTrackId String
+  
+  topicId     String?    // Link to new Topic system
+  topic       Topic?     @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  dayNumber   Int
+  title       String
+  description String?
+
+  status      TaskStatus @default(LOCKED)
+
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userTrack   UserTrack  @relation(fields: [userTrackId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+// ---------------- QUIZZES ----------------
+
+model Quiz {
+  id          String         @id @default(uuid())
+  topicId     String         
+  title       String
+  topic       Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  questions   QuizQuestion[]
+  submissions QuizSubmission[]
+  
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model QuizSubmission {
+  id          String     @id @default(uuid())
+  userId      String
+  quizId      String
+  score       Float
+  passed      Boolean
+
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz        Quiz       @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model QuizQuestion {
+  id            String   @id @default(uuid())
+  quizId        String
+  questionText  String
+  optionsJson   Json
+  correctAnswer String
+  explanation   String?
+  quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model QuizAttempt {
+  id          String     @id @default(uuid())
+
+  userId      String
+  userTrackId String
+  
+  quizId      String?
+  
+  topic       String     // Legacy format
+  quiz_json   Json       // Legacy format
+
+  score       Int        @default(0)
+  status      QuizStatus @default(GENERATED)
+
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userTrack   UserTrack  @relation(fields: [userTrackId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+// ---------------- CODING ----------------
+
+model CodingProblem {
+  id            String             @id @default(uuid())
+  topicId       String
+  title         String
+  description   String
+  constraints   String?
+  examplesJson  Json
+  difficulty    DifficultyLevel
+  topic         Topic              @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  submissions   CodingSubmission[]
+  
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+model CodingSubmission {
+  id          String        @id @default(uuid())
+  userId      String
+  problemId   String
+  codeText    String
+  language    String
+  isPassed    Boolean       @default(false)
+  feedback    String?
+  
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem     CodingProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+// ---------------- PROJECTS ----------------
+
+model Project {
+  id            String             @id @default(uuid())
+  topicId       String?            @unique
+  topic         Topic?             @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  title         String
+  description   String
+  requirements  Json
+  difficulty    DifficultyLevel
+  submissions   ProjectSubmission[]
+  
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+model ProjectSubmission {
+  id          String        @id @default(uuid())
+
+  userId      String
+  userTrackId String
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String?
+
+  repoUrl     String
+  liveUrl     String?
+
+  aiScore     Float?
+  feedback    Json?
+
+  status      ProjectStatus @default(SUBMITTED)
+
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userTrack   UserTrack  @relation(fields: [userTrackId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model UserProgress {
+  id               String          @id @default(uuid())
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  userTrackId      String          @unique
+  userTrack        UserTrack       @relation(fields: [userTrackId], references: [id], onDelete: Cascade)
+  
+  overallScore     Float           @default(0)
+  topicsCompleted  Int             @default(0)
+  currentDay       Int             @default(1)
+  skillLevelAdjust DifficultyLevel @default(BEGINNER)
+  
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}

@@ -1,0 +1,199 @@
+import prisma from "../utils/prisma";
+import aiService from "./ai.service";
+import { createTasksFromRoadmap } from "./task.service";
+import { CreateTrackDTO, EnrollTrackDTO } from "../interfaces/track.interface";
+
+export class TrackService {
+
+    /*
+    Create track template (admin or system use)
+    */
+    async createTrack(data: CreateTrackDTO) {
+
+        const track = await prisma.track.create({
+            data: {
+                title: data.title,
+                description: data.description ?? null,
+            },
+        });
+
+        return track;
+
+    }
+
+
+    /*
+    Get all tracks
+    */
+    async getAllTracks() {
+
+        return prisma.track.findMany({
+            orderBy: {
+                createdAt: "desc",
+            },
+        });
+
+    }
+
+
+    /*
+    User enrolls in a track
+    AI generates roadmap → stored → tasks created
+    */
+    async enrollUser(data: EnrollTrackDTO) {
+
+        /*
+        1. Check duplicate enrollment
+        */
+        const existing = await prisma.userTrack.findUnique({
+            where: {
+                userId_trackId: {
+                    userId: data.userId,
+                    trackId: data.trackId,
+                },
+            },
+        });
+
+        if (existing) {
+            throw new Error("User already enrolled");
+        }
+
+
+        /*
+        2. Verify track exists
+        */
+        const track = await prisma.track.findUnique({
+            where: {
+                id: data.trackId,
+            },
+        });
+
+        if (!track) {
+            throw new Error("Track not found");
+        }
+
+
+        /*
+        3. Generate roadmap using AI
+        */
+        const roadmap = await aiService.generateRoadmap(
+            track.title,
+            30
+        );
+
+        if (!roadmap) {
+            throw new Error("AI roadmap generation failed");
+        }
+
+
+        /*
+        4. Store roadmap snapshot
+        */
+        const userTrack = await prisma.userTrack.create({
+            data: {
+                userId: data.userId,
+                trackId: data.trackId,
+                roadmap_json: roadmap as any,
+                roadmapVersion: 1,
+                status: "ACTIVE",
+            },
+        });
+
+
+        /*
+        5. Expand roadmap into daily tasks
+        */
+        await createTasksFromRoadmap(
+            data.userId,
+            userTrack.id,
+            roadmap
+        );
+
+
+        return userTrack;
+
+    }
+
+    /*
+    User enrolls by providing a custom title and duration
+    Creates the track and enrolls
+    */
+    async customEnrollUser(data: { userId: string, title: string, durationInDays: number, isPlacementPrep?: boolean }) {
+        // 1. Create a dynamic track
+        const track = await prisma.track.create({
+            data: {
+                title: data.isPlacementPrep ? `${data.title} (Placement Prep)` : data.title,
+                description: `Custom ${data.durationInDays}-day learning track generated dynamically${data.isPlacementPrep ? ' for placement preparation' : ''}.`,
+            },
+        });
+
+        // 2. Generate roadmap using AI
+        const roadmap = await aiService.generateRoadmap(
+            data.title,
+            data.durationInDays || 30,
+            data.isPlacementPrep || false
+        );
+
+        if (!roadmap) {
+            throw new Error("AI roadmap generation failed");
+        }
+
+        // 3. Store roadmap snapshot
+        const userTrack = await prisma.userTrack.create({
+            data: {
+                userId: data.userId,
+                trackId: track.id,
+                roadmap_json: roadmap as any,
+                roadmapVersion: 1,
+                status: "ACTIVE",
+            },
+        });
+
+        // 4. Expand roadmap into daily tasks
+        await createTasksFromRoadmap(
+            data.userId,
+            userTrack.id,
+            roadmap
+        );
+
+        return userTrack;
+    }
+
+
+    /*
+    Complete task
+    */
+    async completeTask(taskId: string, userId: string) {
+
+        const task = await prisma.userDailyTask.findUnique({
+            where: {
+                id: taskId,
+            },
+        });
+
+        if (!task) {
+            throw new Error("Task not found");
+        }
+
+        if (task.userId !== userId) {
+            throw new Error("Unauthorized");
+        }
+
+
+        const updatedTask = await prisma.userDailyTask.update({
+            where: {
+                id: taskId,
+            },
+            data: {
+                status: "COMPLETED",
+            },
+        });
+
+
+        return updatedTask;
+
+    }
+
+}
+
+export default new TrackService();

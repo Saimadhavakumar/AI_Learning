@@ -1,0 +1,165 @@
+{
+    "skill": "Java",
+    "level": "Beginner",
+    "modules": [
+        {
+            "moduleTitle": "Module 1: Java Basics and Setup",
+            "topics": [
+                {
+                    "topicTitle": "Introduction to Java and Variables",
+                    "explanation": "Java is an object-oriented, strictly typed programming language. You MUST declare a variable's type before using it. Basic types include int, double, boolean, and String.",
+                    "quiz": [
+                        {
+                            "question": "Which of the following describes the Java programming language?",
+                            "options": [
+                                "Dynamically typed",
+                                "Statically typed",
+                                "Functional only",
+                                "Interpreted only"
+                            ],
+                            "correctAnswer": "Statically typed",
+                            "explanation": "Java requires you to declare variable types explicitly (statically typed), meaning types are checked at compile-time."
+                        },
+                        {
+                            "question": "What is the correct way to declare an integer variable in Java?",
+                            "options": [
+                                "let x = 10;",
+                                "int x = 10;",
+                                "var x = 10",
+                                "INTEGER x = 10;"
+                            ],
+                            "correctAnswer": "int x = 10;",
+                            "explanation": "The 'int' keyword is used to explicitly assign an integer value to a Java variable."
+                        },
+                        {
+                            "question": "Which of the following is NOT a primitive data type in Java?",
+                            "options": [
+                                "int",
+                                "boolean",
+                                "String",
+                                "double"
+                            ],
+                            "correctAnswer": "String",
+                            "explanation": "String is an Object (reference type) in Java, not a primitive, although it behaves similarly to one in some contexts."
+                        }
+                    ],
+                    "codingPractice": {
+                        "title": "Declare Two Variables",
+                        "description": "Create a class and declare two variables: an integer 'age' with a value of 25 and a double 'height' with a value of 5.9. Print their sum.",
+                        "constraints": "Variables must purely be primitive types. Use System.out.println for output.",
+                        "exampleInput": "N/A",
+                        "exampleOutput": "30.9"
+                    }
+                },
+                {
+                    "topicTitle": "Control Flow (If-Else & Loops)",
+                    "explanation": "Control flow dictates the order in which statements are executed. If-else statements allow conditional execution. For/while loops allow repeating an action multiple times.",
+                    "quiz": [
+                        {
+                            "question": "Which loop is guaranteed to execute at least once?",
+                            "options": [
+                                "for loop",
+                                "while loop",
+                                "do-while loop",
+                                "foreach loop"
+                            ],
+                            "correctAnswer": "do-while loop",
+                            "explanation": "A do-while loop evaluates its condition after the block of code has executed, ensuring it always runs at least one time."
+                        },
+                        {
+                            "question": "What happens if a while loop's condition never becomes false?",
+                            "options": [
+                                "The compiler flags an error.",
+                                "The loop creates an infinite loop.",
+                                "The loop throws an Exception.",
+                                "It immediately terminates."
+                            ],
+                            "correctAnswer": "The loop creates an infinite loop.",
+                            "explanation": "If the condition remains true indefinitely without a break statement, the loop will run forever."
+                        },
+                        {
+                            "question": "Which keyword is used to immediately exit a loop completely?",
+                            "options": [
+                                "continue",
+                                "stop",
+                                "break",
+                                "exit"
+                            ],
+                            "correctAnswer": "break",
+                            "explanation": "The 'break' keyword forces the application flow to immediately jump out of the current loop structure entirely."
+                        }
+                    ],
+                    "codingPractice": {
+                        "title": "Even Numbers Printer",
+                        "description": "Write a program that uses a loop to print all even numbers between 1 and a given integer n.",
+                        "constraints": "n >= 1. Print all numbers on the same line separated by spaces.",
+                        "exampleInput": "10",
+                        "exampleOutput": "2 4 6 8 10"
+                    }
+                }
+            ]
+        },
+        {
+            "moduleTitle": "Module 2: Object-Oriented Programming (OOP)",
+            "topics": [
+                {
+                    "topicTitle": "Classes, Objects, and Methods",
+                    "explanation": "A Class is a blueprint for creating Objects. An Object is an instance of a Class housing state (variables) and behavior (methods). Methods define the actions a class instance can take.",
+                    "quiz": [
+                        {
+                            "question": "What is the keyword used to create a new object from a class?",
+                            "options": [
+                                "create",
+                                "new",
+                                "make",
+                                "init"
+                            ],
+                            "correctAnswer": "new",
+                            "explanation": "The 'new' keyword instantiates a class, allocating memory for a new object."
+                        },
+                        {
+                            "question": "Which of the following best describes memory allocation for Java objects?",
+                            "options": [
+                                "Objects are stored on the Stack.",
+                                "Objects are stored on the Heap.",
+                                "Objects are never garbage collected.",
+                                "Memory is managed manually."
+                            ],
+                            "correctAnswer": "Objects are stored on the Heap.",
+                            "explanation": "Java Object instances live on the heap memory space, whereas their reference variables and local variables live on the stack."
+                        },
+                        {
+                            "question": "Can a class have multiple methods with the same name?",
+                            "options": [
+                                "No, compilation will fail.",
+                                "Yes, if they have different return types.",
+                                "Yes, if they have different argument parameters (overloading).",
+                                "Yes, without limitations."
+                            ],
+                            "correctAnswer": "Yes, if they have different argument parameters (overloading).",
+                            "explanation": "This refers to Method Overloading. As long as the parameter signatures differ (number, types, or order), methods can share the same name."
+                        }
+                    ],
+                    "codingPractice": {
+                        "title": "Creating a Simple Bank Account",
+                        "description": "Create a class `BankAccount` with an integer `balance`. Include an `initialBalance` constructor parameter, a `deposit(amount)` method, and a `withdraw(amount)` method. Ensure the balance is returned.",
+                        "constraints": "Balance goes negative if withdraw > balance by default. Amount inputs are positive.",
+                        "exampleInput": "init: 100, deposit: 50, withdraw: 25",
+                        "exampleOutput": "125"
+                    }
+                }
+            ]
+        }
+    ],
+    "finalProject": {
+        "title": "Console Library Management System",
+        "description": "A console-based application written entirely in Java that models the core behavior of a library handling Book and User objects.",
+        "requirements": [
+            "Create Book and User classes using Constructor methods and getter/setters.",
+            "Track Book availability status.",
+            "Allow a User to 'borrow' books and 'return' them.",
+            "Utilize an Array or List representation to handle maximum limits of books check out.",
+            "Handle edge cases such as trying to borrow an unavailable book or returning a book that isn't checked out."
+        ]
+    }
+}
