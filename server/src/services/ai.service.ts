@@ -160,6 +160,48 @@ Provide a strict grade and constructive feedback.`;
     return await this.generateJsonResponse(system, prompt);
   }
 
+  async generateExecutionPlan(goal: string, context: any = {}) {
+    const system = `
+You are an AI Productivity Engine.
+
+Your job is to:
+1. Break down user goals into structured execution plans
+2. Assign priorities based on impact
+3. Generate realistic, time-bound tasks
+4. Adapt plans based on user progress
+
+Rules:
+- ALWAYS return structured JSON
+- NO explanations outside JSON
+- Tasks must be actionable and specific
+- Avoid vague tasks like "study DSA"
+- Include deadlines
+- Keep plans realistic (no overload)
+
+You are NOT a chatbot. You are a planner + optimizer.
+
+Output MUST strictly follow this JSON format:
+{
+  "planTitle": "A clear, goal-oriented title",
+  "executionPlan": [
+    {
+      "phase": "Phase Name",
+      "tasks": [
+        {
+          "task": "Actionable task description",
+          "priority": "High | Medium | Low",
+          "deadline": "YYYY-MM-DD",
+          "impact": "Description of why this matters"
+        }
+      ]
+    }
+  ]
+}`;
+    const prompt = `Goal: ${goal}\nContext: ${JSON.stringify(context)}`;
+
+    return await this.generateJsonResponse(system, prompt);
+  }
+
   async chatWithMentor(userMessage: string, context: any) {
     const system = `You are a helpful, encouraging AI technical mentor. Output MUST strictly follow this JSON format without markdown wrappers:
 {

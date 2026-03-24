@@ -9,6 +9,7 @@ router.post("/generate-explanation", authenticate, aiController.generateExplanat
 router.post("/generate-quiz", authenticate, aiController.generateQuiz);
 router.post("/generate-coding-problem", authenticate, aiController.generateCodingProblem);
 router.post("/generate-project", authenticate, aiController.generateProject);
+router.post("/generate-execution-plan", authenticate, aiController.generateExecutionPlan);
 router.post("/chat", authenticate, aiController.chatWithMentor);
 
 export default router;

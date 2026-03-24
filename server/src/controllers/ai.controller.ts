@@ -73,6 +73,20 @@ class AiController {
         }
     }
 
+    // POST /api/ai/generate-execution-plan
+    async generateExecutionPlan(req: Request, res: Response) {
+        try {
+            const { goal, context } = req.body;
+            if (!goal) {
+                return res.status(400).json({ message: "goal is required" });
+            }
+            const data = await aiService.generateExecutionPlan(goal, context || {});
+            res.json(data);
+        } catch (error: any) {
+            res.status(500).json({ message: error.message });
+        }
+    }
+
     // POST /api/ai/chat
     async chatWithMentor(req: Request, res: Response) {
         try {
