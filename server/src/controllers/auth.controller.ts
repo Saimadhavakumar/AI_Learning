@@ -12,8 +12,10 @@ export class AuthController {
         } catch (error: any) {
             if (error.message === 'Email already in use') {
                 res.status(409).json({ message: error.message });
+            } else if (error.code === 'P1000' || error.message?.includes('Authentication failed')) {
+                res.status(500).json({ message: 'Database connection failed: Invalid PostgreSQL password in server/.env' });
             } else {
-                res.status(500).json({ message: 'Internal server error', error: error.message });
+                res.status(500).json({ message: error.message || 'Internal server error' });
             }
         }
     }
@@ -28,8 +30,10 @@ export class AuthController {
         } catch (error: any) {
             if (error.message === 'Invalid credentials') {
                 res.status(401).json({ message: error.message });
+            } else if (error.code === 'P1000' || error.message?.includes('Authentication failed')) {
+                res.status(500).json({ message: 'Database connection failed: Invalid PostgreSQL password in server/.env' });
             } else {
-                res.status(500).json({ message: 'Internal server error', error: error.message });
+                res.status(500).json({ message: error.message || 'Internal server error' });
             }
         }
     }

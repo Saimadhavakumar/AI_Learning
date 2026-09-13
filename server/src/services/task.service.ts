@@ -104,64 +104,37 @@ export const completeTask = async (userId: string, taskId: string) => {
     if (task.userId !== userId) throw new Error("Unauthorized access to complete this task");
     if (task.status === TaskStatus.COMPLETED) throw new Error("Task is already completed");
 
-    // ----- ADAPTIVE LEARNING LOGIC START -----
-    let userScore = 0;
-    let totalScore = 0;
-    let scoreCount = 0;
+    let masteryScore = 100;
+    let isPassed = true;
 
     if (task.topicId) {
-        // Get latest quiz submission for this topic
-        const quizSubmissions = await prisma.quizSubmission.findMany({
-            where: { userId: userId, quiz: { topicId: task.topicId } },
-            orderBy: { createdAt: 'desc' },
-            take: 1
-        });
-        if (quizSubmissions.length > 0) {
-            totalScore += quizSubmissions[0].score;
-            scoreCount++;
-        }
+        const { MasteryService } = await import("../learning/mastery/mastery.service");
+        const { WeaknessDetectorService } = await import("../learning/mastery/weakness-detector.service");
 
-        // Get latest coding submission for this topic
-        const codingSubmissions = await prisma.codingSubmission.findMany({
-            where: { userId: userId, problem: { topicId: task.topicId } },
-            orderBy: { createdAt: 'desc' },
-            take: 1
-        });
-        if (codingSubmissions.length > 0) {
-            totalScore += codingSubmissions[0].isPassed ? 100 : 0;
-            scoreCount++;
-        }
+        const record = await MasteryService.calculateTopicMastery(userId, task.topicId);
+        masteryScore = record.masteryScore;
+        isPassed = record.masteryScore >= 50;
+
+        await WeaknessDetectorService.detectWeakness(userId, task.topicId);
     }
 
-    if (scoreCount > 0) {
-        userScore = totalScore / scoreCount;
-    } else {
-        // Fallback or explicit override if no tasks strictly submitted
-        userScore = 100;
-    }
+    const finalStatus = isPassed ? TaskStatus.COMPLETED : TaskStatus.NEEDS_REVIEW;
 
-    const passed = userScore >= 70;
-    const needsReview = userScore < 50;
-
-    let finalStatus = passed ? TaskStatus.COMPLETED : (needsReview ? TaskStatus.NEEDS_REVIEW : TaskStatus.COMPLETED);
-
-    // Mark current task
     const updatedTask = await prisma.userDailyTask.update({
         where: { id: taskId },
         data: { status: finalStatus },
     });
 
-    // Update UserProgress Adjustments
     const userProgress = await prisma.userProgress.findUnique({
         where: { userTrackId: task.userTrackId }
     });
 
     if (userProgress) {
         let newLevel = userProgress.skillLevelAdjust;
-        if (userScore > 90 && newLevel === DifficultyLevel.BEGINNER) newLevel = DifficultyLevel.INTERMEDIATE;
-        else if (userScore > 90 && newLevel === DifficultyLevel.INTERMEDIATE) newLevel = DifficultyLevel.ADVANCED;
-        else if (userScore < 40 && newLevel === DifficultyLevel.ADVANCED) newLevel = DifficultyLevel.INTERMEDIATE;
-        else if (userScore < 40 && newLevel === DifficultyLevel.INTERMEDIATE) newLevel = DifficultyLevel.BEGINNER;
+        if (masteryScore > 85 && newLevel === DifficultyLevel.BEGINNER) newLevel = DifficultyLevel.INTERMEDIATE;
+        else if (masteryScore > 85 && newLevel === DifficultyLevel.INTERMEDIATE) newLevel = DifficultyLevel.ADVANCED;
+        else if (masteryScore < 50 && newLevel === DifficultyLevel.ADVANCED) newLevel = DifficultyLevel.INTERMEDIATE;
+        else if (masteryScore < 50 && newLevel === DifficultyLevel.INTERMEDIATE) newLevel = DifficultyLevel.BEGINNER;
 
         await prisma.userProgress.update({
             where: { id: userProgress.id },
@@ -169,8 +142,7 @@ export const completeTask = async (userId: string, taskId: string) => {
         });
     }
 
-    if (passed) {
-        // Find the next LOCKED task for the same userTrackId and UNLOCK it
+    if (isPassed) {
         const nextTask = await prisma.userDailyTask.findFirst({
             where: {
                 userTrackId: updatedTask.userTrackId,

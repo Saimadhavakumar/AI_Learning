@@ -18,6 +18,9 @@ yarn-error.log
 dist/
 build/
 .next/
+*.tsbuildinfo
+vite.config.d.ts
+vite.config.js
 
 # Logs
 logs/

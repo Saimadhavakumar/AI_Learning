@@ -72,6 +72,17 @@ model User {
   
   progresses         UserProgress[]
 
+  learnerProfile        LearnerProfile?
+  diagnosticAssessments DiagnosticAssessment[]
+  diagnosticAttempts    DiagnosticAttempt[]
+  learnerSkills         LearnerSkill[]
+  masteryRecords        MasteryRecord[]
+  learningEvents        LearningEvent[]
+  recommendations       LearningRecommendation[]
+  tutorConversations    TutorConversation[]
+  learnerMemory         LearnerMemory?
+  aiUsageLogs           AiUsageLog[]
+
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 }
@@ -153,6 +164,9 @@ model Topic {
   quizzes          Quiz[]
   codingProblems   CodingProblem[]
   project          Project?
+  concepts         Concept[]
+  masteryRecords   MasteryRecord[]
+  tutorConversations TutorConversation[]
   
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
@@ -345,4 +359,223 @@ model UserProgress {
   
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
+}
+
+// ================= ADAPTIVE PERSONAL AI LEARNING ENUMS & MODELS =================
+
+enum LearningGoal {
+  LEARN_FROM_SCRATCH
+  JOB_READY
+  PLACEMENT_PREPARATION
+  INTERVIEW_PREPARATION
+  BUILD_PROJECTS
+  MASTER_AND_REVISE
+}
+
+enum LearnerLevel {
+  COMPLETE_BEGINNER
+  BASIC
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum MasteryState {
+  NOT_STARTED
+  LEARNING
+  STRUGGLING
+  DEVELOPING
+  MASTERED
+  NEEDS_REVISION
+}
+
+enum DiagnosticStatus {
+  PENDING
+  COMPLETED
+}
+
+model LearnerProfile {
+  id           String       @id @default(uuid())
+  userId       String       @unique
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  goal         LearningGoal @default(LEARN_FROM_SCRATCH)
+  declaredLevel LearnerLevel @default(COMPLETE_BEGINNER)
+  inferredLevel LearnerLevel @default(COMPLETE_BEGINNER)
+  subject      String
+  durationDays Int          @default(30)
+  careerGoal   String?
+  
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model DiagnosticAssessment {
+  id            String               @id @default(uuid())
+  userId        String
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject       String
+  status        DiagnosticStatus     @default(PENDING)
+  inferredLevel LearnerLevel?
+  skillMapJson  Json?
+  
+  questions     DiagnosticQuestion[]
+  attempts      DiagnosticAttempt[]
+  
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+}
+
+model DiagnosticQuestion {
+  id            String               @id @default(uuid())
+  assessmentId  String
+  assessment    DiagnosticAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  concept       String
+  questionText  String
+  questionType  String               @default("MCQ")
+  optionsJson   Json
+  correctAnswer String
+  explanation   String?
+  difficulty    DifficultyLevel      @default(BEGINNER)
+  
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+}
+
+model DiagnosticAttempt {
+  id           String               @id @default(uuid())
+  userId       String
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessmentId String
+  assessment   DiagnosticAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  answersJson  Json
+  score        Float
+  skillMapJson Json
+  createdAt    DateTime             @default(now())
+}
+
+model LearnerSkill {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject        String
+  concept        String
+  masteryScore   Float    @default(0)
+  lastAssessedAt DateTime @default(now())
+  
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, subject, concept])
+}
+
+model Concept {
+  id             String          @id @default(uuid())
+  topicId        String
+  topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  orderIndex     Int             @default(0)
+  
+  masteryRecords MasteryRecord[]
+
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model MasteryRecord {
+  id              String       @id @default(uuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId         String
+  topic           Topic        @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  conceptId       String?
+  concept         Concept?     @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+  
+  masteryScore    Float        @default(0)
+  state           MasteryState @default(NOT_STARTED)
+  quizScore       Float?
+  codingScore     Float?
+  lastEvaluatedAt DateTime     @default(now())
+  
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([userId, topicId])
+}
+
+model LearningEvent {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventType   String
+  payloadJson Json
+  createdAt   DateTime @default(now())
+}
+
+model LearningRecommendation {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userTrackId String
+  actionType  String
+  topicId     String?
+  reason      String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model TutorConversation {
+  id        String         @id @default(uuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId   String?
+  topic     Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  title     String         @default("AI Tutor Session")
+  messages  TutorMessage[]
+  
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model TutorMessage {
+  id             String            @id @default(uuid())
+  conversationId String
+  conversation   TutorConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         String            // "user" | "tutor"
+  content        String
+  intent         String?
+  createdAt      DateTime          @default(now())
+}
+
+model LearnerMemory {
+  id        String       @id @default(uuid())
+  userId    String       @unique
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     MemoryItem[]
+  
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model MemoryItem {
+  id              String        @id @default(uuid())
+  learnerMemoryId String
+  learnerMemory   LearnerMemory @relation(fields: [learnerMemoryId], references: [id], onDelete: Cascade)
+  type            String        // "MISCONCEPTION" | "WEAK_CONCEPT" | "STRONG_CONCEPT" | "PREFERENCE"
+  concept         String
+  description     String
+  createdAt       DateTime      @default(now())
+}
+
+model AiUsageLog {
+  id          String   @id @default(uuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  provider    String
+  model       String
+  operation   String
+  tokensUsed  Int      @default(0)
+  latencyMs   Int
+  success     Boolean  @default(true)
+  createdAt   DateTime @default(now())
 }

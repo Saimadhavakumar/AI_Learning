@@ -115,30 +115,45 @@ export class TrackService {
     }
 
     /*
-    User enrolls by providing a custom title and duration
-    Creates the track and enrolls
+    User enrolls by providing subject, duration, goal, level
+    Creates the track, queries learner profile & diagnostic skill maps, and generates personalized roadmap
     */
-    async customEnrollUser(data: { userId: string, title: string, durationInDays: number, isPlacementPrep?: boolean }) {
-        // 1. Create a dynamic track
+    async customEnrollUser(data: { userId: string, title: string, durationInDays: number, goal?: string, level?: string, isPlacementPrep?: boolean }) {
+        const profile = await prisma.learnerProfile.findUnique({
+            where: { userId: data.userId },
+        });
+
+        const skills = await prisma.learnerSkill.findMany({
+            where: { userId: data.userId, subject: data.title },
+        });
+
+        const skillMap: Record<string, number> = {};
+        skills.forEach((s) => { skillMap[s.concept] = s.masteryScore; });
+
+        const goal = data.goal || profile?.goal || (data.isPlacementPrep ? "PLACEMENT_PREPARATION" : "LEARN_FROM_SCRATCH");
+        const level = data.level || profile?.declaredLevel || "COMPLETE_BEGINNER";
+
         const track = await prisma.track.create({
             data: {
-                title: data.isPlacementPrep ? `${data.title} (Placement Prep)` : data.title,
-                description: `Custom ${data.durationInDays}-day learning track generated dynamically${data.isPlacementPrep ? ' for placement preparation' : ''}.`,
+                title: goal === "PLACEMENT_PREPARATION" ? `${data.title} (Placement Prep)` : data.title,
+                description: `Custom ${data.durationInDays || 30}-day personalized learning track generated for goal: ${goal}.`,
             },
         });
 
-        // 2. Generate roadmap using AI
-        const roadmap = await aiService.generateRoadmap(
+        const roadmapAIService = (await import("../ai/services/roadmap-ai.service")).default;
+        const roadmap = await roadmapAIService.generatePersonalizedRoadmap(
+            data.userId,
             data.title,
             data.durationInDays || 30,
-            data.isPlacementPrep || false
+            goal,
+            level,
+            Object.keys(skillMap).length > 0 ? skillMap : undefined
         );
 
         if (!roadmap) {
             throw new Error("AI roadmap generation failed");
         }
 
-        // 3. Store roadmap snapshot
         const userTrack = await prisma.userTrack.create({
             data: {
                 userId: data.userId,
@@ -149,7 +164,6 @@ export class TrackService {
             },
         });
 
-        // 4. Expand roadmap into daily tasks
         await createTasksFromRoadmap(
             data.userId,
             userTrack.id,

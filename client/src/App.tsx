@@ -7,6 +7,7 @@ import { QuizPage } from "./pages/QuizPage";
 import { CodingPage } from "./pages/CodingPage";
 import { ProjectPage } from "./pages/ProjectPage";
 import { ChatPage } from "./pages/ChatPage";
+import { DiagnosticPage } from "./pages/DiagnosticPage";
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -61,6 +62,14 @@ const App: React.FC = () => {
           element={
             <ProtectedRoute>
               <ProjectPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/diagnostic/:assessmentId"
+          element={
+            <ProtectedRoute>
+              <DiagnosticPage />
             </ProtectedRoute>
           }
         />

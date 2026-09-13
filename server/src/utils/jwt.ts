@@ -2,7 +2,6 @@ import jwt from "jsonwebtoken";
 
 const JWT_SECRET = process.env.JWT_SECRET || "supersecret";
 
-console.log("JWT_SECRET used =", JWT_SECRET);
 
 export interface TokenPayload {
     id: string;

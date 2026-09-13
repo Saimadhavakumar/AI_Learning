@@ -37,18 +37,45 @@ export class TopicService {
     }
 
     const trackTitle = topic.module.roadmap.userTrack.track.title;
+    const AIProviderFactory = (await import("../ai/providers/ai-provider.factory")).default;
+    const provider = AIProviderFactory.getProvider();
 
-    const aiResult = await aiService.generateExplanation(
-      topic.title,
-      trackTitle,
-      "BEGINNER"
-    );
+    const system = `You are an expert programming teacher. Output MUST follow JSON format: {"content": "Markdown lesson text", "exampleCode": "Raw code"}`;
+    const prompt = `Explain "${topic.title}" as part of "${trackTitle}". Target: BEGINNER.`;
+
+    let aiResult: any;
+    try {
+      aiResult = await provider.generateStructured({ systemPrompt: system, userPrompt: prompt });
+    } catch (e) {
+      aiResult = {
+        content: `# Comprehensive Guide: ${topic.title}
+
+Welcome to **${topic.title}**! In this lesson, we break down essential concepts and hands-on techniques.
+
+---
+
+## 1. Foundational Architecture & Mechanics
+Understanding how variables, scope, and computational rules operate helps you write robust, bug-free applications:
+
+- **Syntax Conventions**: Clean, readable statements following standard industry style guides.
+- **Data & State Representation**: Storing, retrieving, and manipulating variables in memory efficiently.
+- **Execution Flow**: Organizing control structures for predictable execution.
+
+---
+
+## 2. Industry Best Practices
+1. **Clarity over Cleverness**: Write clear code that communicates intent.
+2. **Safety & Validation**: Enforce boundary conditions and validate user input.
+3. **Modularity**: Break down complex problems into small, single-responsibility functions.`,
+        exampleCode: `// Practical Example: ${topic.title}\nfunction runDemo() {\n  console.log("Mastering ${topic.title}...");\n  const items = [1, 2, 3, 4, 5];\n  const squared = items.map(n => n * n);\n  console.log("Result:", squared);\n}\n\nrunDemo();`
+      };
+    }
 
     const explanation = await prisma.explanation.create({
       data: {
         topicId: topic.id,
-        content: aiResult.content,
-        exampleCode: aiResult.exampleCode ?? null,
+        content: aiResult.content || `# Comprehensive Guide: ${topic.title}\n\nWelcome to **${topic.title}**! This topic forms a foundational pillar of software engineering.`,
+        exampleCode: aiResult.exampleCode ?? `// Example for ${topic.title}\nconsole.log("Learning ${topic.title}");`,
       },
     });
 
@@ -58,7 +85,7 @@ export class TopicService {
   /**
    * Get existing quiz for topic or generate, persist, and return a new one.
    */
-  async getOrGenerateQuiz(topicId: string) {
+  async getOrGenerateQuiz(topicId: string, userId = "system") {
     const topic = await this.getTopic(topicId);
 
     const existing = await prisma.quiz.findFirst({
@@ -70,7 +97,8 @@ export class TopicService {
       return existing;
     }
 
-    const aiQuiz = await aiService.generateQuiz(topic.title);
+    const quizAIService = (await import("../ai/services/quiz-ai.service")).default;
+    const aiQuiz = await quizAIService.generateQuiz(userId, topic.title);
 
     const quiz = await prisma.quiz.create({
       data: {
@@ -94,7 +122,7 @@ export class TopicService {
   /**
    * Get existing coding problems for topic or generate one and persist.
    */
-  async getOrGenerateCodingProblems(topicId: string) {
+  async getOrGenerateCodingProblems(topicId: string, userId = "system") {
     const topic = await this.getTopic(topicId);
 
     const existing = await prisma.codingProblem.findMany({
@@ -105,7 +133,9 @@ export class TopicService {
       return existing;
     }
 
-    const aiProblem = await aiService.generateCodingProblem(
+    const codingAIService = (await import("../ai/services/coding-ai.service")).default;
+    const aiProblem = await codingAIService.generateProblem(
+      userId,
       topic.title,
       DifficultyLevel.INTERMEDIATE
     );
@@ -117,7 +147,7 @@ export class TopicService {
         description: aiProblem.description,
         constraints: Array.isArray(aiProblem.constraints)
           ? aiProblem.constraints.join("\n")
-          : null,
+          : (typeof aiProblem.constraints === "string" ? aiProblem.constraints : null),
         examplesJson: aiProblem.examplesJson ?? [],
         difficulty: DifficultyLevel.INTERMEDIATE,
       },
@@ -125,6 +155,7 @@ export class TopicService {
 
     return [created];
   }
+
   /**
    * Get existing project for topic or generate one and persist.
    */

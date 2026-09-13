@@ -38,7 +38,8 @@ export const submitCodingProblem = async (userId: string, problemId: string, cod
 
     if (!problem) throw new Error("Coding problem not found");
 
-    const aiEvaluation = await aiService.evaluateCodingSubmission(problem.description, codeText, language);
+    const codingAIService = (await import("../ai/services/coding-ai.service")).default;
+    const aiEvaluation = await codingAIService.evaluateSubmission(userId, problem.description, codeText, language);
 
     const submission = await prisma.codingSubmission.create({
         data: {
